@@ -12,6 +12,8 @@ models:
   arfima_gru       ARFIMA + single-node GRU on residual   (decomposition WITHOUT spatial info)
   spatial          spatial attention, raw target          (spatial info WITHOUT decomposition)
   sparc            ARFIMA + spatial attention on residual (SPARC-Net, calibration term off)
+  cnn_local        CNN-BiGRU, local window only           (backbone control)
+  spatial_mean     CNN-BiGRU + equal-weight neighbours    (attention control)
 """
 import os, sys, json, argparse, time
 import numpy as np
@@ -22,7 +24,7 @@ import common, baselines, arfima_h  # noqa: E402
 
 OUT = os.path.join(HERE, 'results_rev')
 os.makedirs(OUT, exist_ok=True)
-NEURAL = {'gru', 'arfima_gru', 'spatial', 'sparc'}
+NEURAL = {'gru', 'arfima_gru', 'spatial', 'sparc', 'cnn_local', 'spatial_mean'}
 
 
 def train_predict(build_fn, Xtr, Xva, Xte, ytr, yva, seed, epochs=30, patience=6, batch=128):
@@ -42,7 +44,8 @@ def main():
     ap.add_argument('--station', default='Dongsi', choices=common.STATIONS)
     ap.add_argument('--horizon', type=int, default=1)
     ap.add_argument('--model', required=True,
-                    choices=['persistence', 'seasonal', 'arfima', 'gru', 'arfima_gru', 'spatial', 'sparc'])
+                    choices=['persistence', 'seasonal', 'arfima', 'gru', 'arfima_gru', 'spatial', 'sparc',
+                             'cnn_local', 'spatial_mean'])
     ap.add_argument('--seed', type=int, default=0)
     a = ap.parse_args()
 
@@ -75,6 +78,12 @@ def main():
         spatial_fn = lambda q: build_es_bigru_net(q, use_calibration=False)
         if a.model in {'gru', 'arfima_gru'}:
             fn, X = build_single_node_gru, (Xl[tr], Xl[va], Xl[te])
+        elif a.model == 'cnn_local':          # control: same backbone, no neighbours
+            from models_ablation import build_cnn_local
+            fn, X = build_cnn_local, (Xl[tr], Xl[va], Xl[te])
+        elif a.model == 'spatial_mean':       # control: neighbours, equal weights
+            from models_ablation import build_spatial_mean
+            fn, X = build_spatial_mean, ([Xl[tr], Xn[tr]], [Xl[va], Xn[va]], [Xl[te], Xn[te]])
         else:
             fn, X = spatial_fn, ([Xl[tr], Xn[tr]], [Xl[va], Xn[va]], [Xl[te], Xn[te]])
         if a.model in {'arfima_gru', 'sparc'}:
