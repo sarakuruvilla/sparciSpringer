@@ -26,7 +26,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--station', default='Dongsi'); ap.add_argument('--horizon', type=int, default=1)
     ap.add_argument('--model', default='sparc'); a = ap.parse_args()
-    files = sorted(glob.glob(os.path.join(RES, f'{a.station}_h{a.horizon}_{a.model}*.npz')))
+    # exact model match: 'spatial' must not pick up 'spatial_mean' files
+    files = sorted(glob.glob(os.path.join(RES, f'{a.station}_h{a.horizon}_{a.model}_s*.npz')))
+    files += sorted(glob.glob(os.path.join(RES, f'{a.station}_h{a.horizon}_{a.model}.npz')))
     if not files:
         raise SystemExit('no prediction files found; run run_real.py first')
     zs = [np.load(f) for f in files]
