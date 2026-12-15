@@ -9,13 +9,15 @@ usage:
   python dm_test.py                 # all stations/horizons found in results_rev/
   python dm_test.py --loss abs      # absolute-error loss instead of squared error
 """
-import os, glob, argparse, re
+import os, sys, glob, argparse, re
 import numpy as np
 import pandas as pd
 from scipy import stats
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RES = os.path.join(HERE, 'results_rev')
+sys.path.insert(0, HERE)
+import common  # noqa: E402
+RES = common.RESULTS_DIR
 
 
 def dm(e1, e2, h=1, loss='sq'):
@@ -35,7 +37,7 @@ def dm(e1, e2, h=1, loss='sq'):
 def load_forecasts():
     rows = {}
     for f in glob.glob(os.path.join(RES, '*.npz')):
-        m = re.match(r'(.+)_h(\d+)_([a-z_]+?)(?:_s(\d+))?\.npz$', os.path.basename(f))
+        m = re.match(r'(.+)_h(\d+)_([a-z0-9_]+?)(?:_s(\d+))?\.npz$', os.path.basename(f))
         if not m:
             continue
         st, h, model = m.group(1), int(m.group(2)), m.group(3)

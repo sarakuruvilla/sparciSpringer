@@ -6,12 +6,14 @@ split-conformal intervals are compared with PICP, ACE, PINAW and the Winkler sco
 
 usage:  python intervals.py --station Dongsi --horizon 1 --model sparc
 """
-import os, glob, argparse
+import os, sys, glob, argparse
 import numpy as np
 from scipy import stats
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RES = os.path.join(HERE, 'results_rev')
+sys.path.insert(0, HERE)
+import common  # noqa: E402
+RES = common.RESULTS_DIR
 LEVELS = [0.60, 0.70, 0.80, 0.90, 0.95]
 
 

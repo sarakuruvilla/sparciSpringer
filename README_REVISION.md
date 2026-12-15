@@ -82,3 +82,21 @@ It reads the saved forecasts in `revision/results_rev/` and writes three tables:
 (RMSE in wind-transport hours versus other hours) and `regime_rmse.csv` (RMSE by
 low / mid / high concentration tertile). Send these three files back with the
 Stage B/C summaries; they fill Tables 5-6 of the revised manuscript.
+
+## Extension runs (published comparator, 24-h horizon, second city)
+
+New files: `models_gnn.py` (PM2.5-GNN re-implementation), `prepare_aqs.py` (second-city data from US EPA AQS).
+Changed: `common.py` (city selection via SPARC_CITY), `run_real.py` (model `pm25gnn`), `run_all.sh`,
+`dm_test.py`, `post_analysis.py`, `intervals.py` (city-aware results folder).
+
+1. PM2.5-GNN on Beijing, all stations and horizons (other models are skipped if already done):
+       NEURAL_MODELS="pm25gnn" HORIZONS="1 6 12" bash run_all.sh
+2. 24-h horizon on Beijing, all models:
+       HORIZONS="24" bash run_all.sh
+3. Second city (Los Angeles basin, EPA AQS 2016-2019):
+       python prepare_aqs.py --city losangeles          # downloads ~1-2 GB once, writes data/losangeles/
+       SPARC_CITY=losangeles HORIZONS="1 6 12" SEEDS="7 17 27" \
+         NEURAL_MODELS="gru spatial_mean spatial sparc pm25gnn" bash run_all.sh
+   Results go to results_rev/losangeles/. Analyses for the second city:
+       SPARC_CITY=losangeles python dm_test.py --ref spatial
+       SPARC_CITY=losangeles python post_analysis.py --thresholds 35.5,55.5

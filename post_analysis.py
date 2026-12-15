@@ -25,13 +25,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import common  # noqa: E402
 
-RES = os.path.join(HERE, 'results_rev')
+sys.path.insert(0, HERE)
+import common  # noqa: E402
+RES = common.RESULTS_DIR
 
 
 def load(station, horizon):
     out = {}
     for f in glob.glob(os.path.join(RES, f'{station}_h{horizon}_*.npz')):
-        m = re.match(rf'{station}_h{horizon}_([a-z_]+?)(?:_s(\d+))?\.npz$', os.path.basename(f))
+        m = re.match(rf'{station}_h{horizon}_([a-z0-9_]+?)(?:_s(\d+))?\.npz$', os.path.basename(f))
         if not m:
             continue
         z = np.load(f)

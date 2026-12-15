@@ -28,7 +28,7 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 
-COORDS = {
+BEIJING_COORDS = {
     'Aotizhongxin': (40.002, 116.397), 'Changping': (40.220, 116.230),
     'Dingling': (40.292, 116.220), 'Dongsi': (39.929, 116.417),
     'Guanyuan': (39.929, 116.339), 'Gucheng': (39.914, 116.184),
@@ -36,6 +36,31 @@ COORDS = {
     'Shunyi': (40.127, 116.655), 'Tiantan': (39.886, 116.407),
     'Wanliu': (39.987, 116.287), 'Wanshouxigong': (39.878, 116.352),
 }
+
+# ---- city selection -------------------------------------------------------------------------
+# Beijing (default) uses the UCI PRSA files. Any other city is read from data/<city>/:
+#   stations.csv  with columns name,lat,lon
+#   <name>.csv    with columns year,month,day,hour,PM2.5,WSPM,wd_deg   (hourly, local time)
+# Select a city with the environment variable SPARC_CITY, e.g.  SPARC_CITY=losangeles
+CITY = os.environ.get('SPARC_CITY', 'beijing').strip().lower()
+
+
+def _city_dir():
+    for r in (REPO, HERE, os.getcwd(), os.path.dirname(os.getcwd())):
+        cand = os.path.join(r, 'data', CITY)
+        if os.path.isdir(cand):
+            return cand
+    raise FileNotFoundError(f'data/{CITY}/ not found; run prepare_aqs.py first')
+
+
+if CITY == 'beijing':
+    COORDS = BEIJING_COORDS
+    RESULTS_DIR = os.path.join(HERE, 'results_rev')
+else:
+    _st = pd.read_csv(os.path.join(_city_dir(), 'stations.csv'))
+    COORDS = {r.name_: (float(r.lat), float(r.lon)) for r in _st.rename(columns={'name': 'name_'}).itertuples()}
+    RESULTS_DIR = os.path.join(HERE, 'results_rev', CITY)
+os.makedirs(RESULTS_DIR, exist_ok=True)
 STATIONS = list(COORDS)
 COMPASS = {'N': 0, 'NNE': 22.5, 'NE': 45, 'ENE': 67.5, 'E': 90, 'ESE': 112.5, 'SE': 135,
            'SSE': 157.5, 'S': 180, 'SSW': 202.5, 'SW': 225, 'WSW': 247.5, 'W': 270,
@@ -60,6 +85,8 @@ def bearing_deg(lat1, lon1, lat2, lon2):
 
 
 def _csv_path(name):
+    if CITY != 'beijing':
+        return os.path.join(_city_dir(), f'{name}.csv')
     fn = f'PRSA_Data_{name}_20130301-20170228.csv'
     roots = [REPO, HERE, os.getcwd(), os.path.dirname(os.getcwd())]
     for r in roots:
@@ -73,7 +100,8 @@ def _csv_path(name):
 def load_station(name):
     """Returns the raw columns plus causally filled versions and an 'observed' mask."""
     df = pd.read_csv(_csv_path(name))
-    df['wd_deg'] = df['wd'].map(COMPASS)
+    if 'wd_deg' not in df:
+        df['wd_deg'] = df['wd'].map(COMPASS)
     out = pd.DataFrame({'hour': df['hour']})
     out['pm_observed'] = df['PM2.5'].notna().values
     for src, dst in (('PM2.5', 'pm'), ('WSPM', 'ws'), ('wd_deg', 'wd')):

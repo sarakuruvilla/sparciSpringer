@@ -14,6 +14,7 @@ models:
   sparc            ARFIMA + spatial attention on residual (SPARC-Net, calibration term off)
   cnn_local        CNN-BiGRU, local window only           (backbone control)
   spatial_mean     CNN-BiGRU + equal-weight neighbours    (attention control)
+  pm25gnn          PM2.5-GNN (Wang et al. 2020), station-graph re-implementation
 """
 import os, sys, json, argparse, time
 import numpy as np
@@ -22,9 +23,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE)); sys.path.insert(0, HERE)  # revision/ first
 import common, baselines, arfima_h  # noqa: E402
 
-OUT = os.path.join(HERE, 'results_rev')
+OUT = common.RESULTS_DIR
 os.makedirs(OUT, exist_ok=True)
-NEURAL = {'gru', 'arfima_gru', 'spatial', 'sparc', 'cnn_local', 'spatial_mean'}
+NEURAL = {'gru', 'arfima_gru', 'spatial', 'sparc', 'cnn_local', 'spatial_mean', 'pm25gnn'}
 
 
 def train_predict(build_fn, Xtr, Xva, Xte, ytr, yva, seed, epochs=30, patience=6, batch=128):
@@ -41,11 +42,11 @@ def train_predict(build_fn, Xtr, Xva, Xte, ytr, yva, seed, epochs=30, patience=6
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--station', default='Dongsi', choices=common.STATIONS)
+    ap.add_argument('--station', default=common.STATIONS[0], choices=common.STATIONS)
     ap.add_argument('--horizon', type=int, default=1)
     ap.add_argument('--model', required=True,
                     choices=['persistence', 'seasonal', 'arfima', 'gru', 'arfima_gru', 'spatial', 'sparc',
-                             'cnn_local', 'spatial_mean'])
+                             'cnn_local', 'spatial_mean', 'pm25gnn'])
     ap.add_argument('--seed', type=int, default=0)
     a = ap.parse_args()
 
@@ -84,6 +85,12 @@ def main():
         elif a.model == 'spatial_mean':       # control: neighbours, equal weights
             from models_ablation import build_spatial_mean
             fn, X = build_spatial_mean, ([Xl[tr], Xn[tr]], [Xl[va], Xn[va]], [Xl[te], Xn[te]])
+        elif a.model == 'pm25gnn':            # published comparator
+            import models_gnn
+            G, Wd, ei, ea = models_gnn.build_graph_inputs(d)
+            G = models_gnn.normalise_nodes(G, tr)
+            fn = models_gnn.make_builder(ei, ea)
+            X = ([G[tr], Wd[tr]], [G[va], Wd[va]], [G[te], Wd[te]])
         else:
             fn, X = spatial_fn, ([Xl[tr], Xn[tr]], [Xl[va], Xn[va]], [Xl[te], Xn[te]])
         if a.model in {'arfima_gru', 'sparc'}:
